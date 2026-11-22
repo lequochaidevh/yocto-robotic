@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<manifest>
+  <remote name="yocto" fetch="https://github.com/yoctoproject/poky.git" />
+  
+  <default remote="yocto" revision="scarthgap" sync-j="4" />
+
+  <project name="poky" path="sources/poky" />
+</manifest>
