@@ -1,11 +1,11 @@
 #!/bin/bash -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-
 PROJECT_DIR="$(realpath "${SCRIPT_DIR}/../..")"
+OVERLAY_DIR="${PROJECT_DIR}/overlay"
+POKY_DIR="${PROJECT_DIR}/workspace/sources/poky"
 
 echo "Project root: ${PROJECT_DIR}"
-
 
 IMAGE_NAME="yocto-robotic-env:scarthgap"
 DOCKERFILE_PATH="${PROJECT_DIR}/tools/docker/Dockerfile"
@@ -22,6 +22,23 @@ if [ -f "${HOME}/.gitconfig" ]; then
 else
     touch "${PROJECT_DIR}/tmp/.gitconfig"
 fi
+
+echo ">>> Linking overlay layers into poky..."
+
+find "${POKY_DIR}" -maxdepth 1 -xtype l -delete
+
+if [ -d "${OVERLAY_DIR}" ]; then
+    for layer in "${OVERLAY_DIR}"/meta-*; do
+        if [ -d "${layer}" ]; then
+            layer_name=$(basename "${layer}")
+            target_link="${POKY_DIR}/${layer_name}"
+            
+            ln -sfn "${layer}" "${target_link}"
+            echo "  [Linked] ${layer_name} -> ${target_link}"
+        fi
+    done
+fi
+
 
 docker run --rm -it \
   -e GIT_CONFIG_GLOBAL=/tmp/.gitconfig \
