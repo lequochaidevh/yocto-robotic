@@ -39,11 +39,15 @@ if [ -d "${OVERLAY_DIR}" ]; then
     done
 fi
 
-
 docker run --rm -it \
-  -e GIT_CONFIG_GLOBAL=/tmp/.gitconfig \
-  -v "${PROJECT_DIR}/tmp/.gitconfig":/tmp/.gitconfig \
-  -v "${PROJECT_DIR}":/manifest \
-  -v "${PROJECT_DIR}/workspace":/workdir \
-  "${IMAGE_NAME}" \
-  --workdir=/workdir
+    --memory="5.5g" \
+    --memory-swap="20g" \
+    --cpus="8" \
+    -e GIT_CONFIG_GLOBAL=/tmp/.gitconfig \
+    -e BB_NUMBER_THREADS="6" \
+    -e PARALLEL_MAKE="-j 4" \
+    -v ${PROJECT_DIR}/tmp/.gitconfig:/tmp/.gitconfig \
+    -v ${PROJECT_DIR}:/manifest \
+    -v ${PROJECT_DIR}/workspace:/workdir \
+    --workdir=/workdir \
+    ${IMAGE_NAME}
