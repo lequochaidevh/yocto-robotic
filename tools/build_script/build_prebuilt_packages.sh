@@ -37,11 +37,12 @@ HOST_PREBUILT_BASE="${PROJECT_DIR}/workspace/prebuilt"
 DOCKER_PREBUILT_BASE="/workdir/prebuilt"
 
 ESP_BUILD_WORK="${PROJECT_DIR}/workspace/external/esp-fw"
+PIO_CACHE_DIR="${PROJECT_DIR}/workspace/pio-cache"
 TARGET_OUTPUT_DIR="${HOST_PREBUILT_BASE}/${PKG_NAME}"
 
 build_esp32_prebuilt() {
-    echo ">>> [1/2] Building Prebuilt for package: ${PKG_NAME}..."
-    mkdir -p "${ESP_BUILD_WORK}" "${TARGET_OUTPUT_DIR}"
+    echo ">>> [1/2] Fetching & Building PlatformIO Firmware (${PIO_ENV})..."
+    mkdir -p "${ESP_BUILD_WORK}" "${PIO_CACHE_DIR}" "${TARGET_OUTPUT_DIR}"
 
     if [ ! -d "${ESP_BUILD_WORK}/.git" ]; then
         git clone -b "${ESP_GIT_BRANCH}" --recursive "${ESP_GIT_URL}" "${ESP_BUILD_WORK}"
@@ -51,20 +52,27 @@ build_esp32_prebuilt() {
         git -C "${ESP_BUILD_WORK}" submodule update --init --recursive
     fi
 
+    PIO_ENV="esp32s3"
+
+    # WARNING: Running pip as the 'root' user can result in broken permissions and conflicting behaviour with the system package manager. It is recommended to use a virtual environment instead: https://pip.pypa.io/warnings/venv
+
     docker run --rm \
         --memory="3g" \
         --cpus="4" \
+        -e PLATFORMIO_CORE_DIR="/pio-cache" \
         -v "${ESP_BUILD_WORK}:/project" \
+        -v "${PIO_CACHE_DIR}:/pio-cache" \
         -w /project \
-        "${ESP_IDF_IMAGE}" \
-        bash -c "idf.py set-target ${ESP_TARGET} && idf.py build"
+        python:3.11-slim \
+        bash -c "pip install -q platformio && pio run -e ${PIO_ENV:-esp32s3}"
 
-    BUILT_BIN=$(find "${ESP_BUILD_WORK}/build" -maxdepth 1 -name "*.bin" \
-        ! -name "bootloader.bin" ! -name "partition-table.bin" ! -name "ota_data_initial.bin" | head -n 1)
+
+    PIO_BUILD_OUT="${ESP_BUILD_WORK}/.pio/build/${PIO_ENV}"
+    BUILT_BIN=$(find "${PIO_BUILD_OUT}" -maxdepth 1 -name "*merged*.bin" -o -name "firmware.bin" | sort | head -n 1)
 
     if [ -f "${BUILT_BIN}" ]; then
         cp -f "${BUILT_BIN}" "${TARGET_OUTPUT_DIR}/${OUTPUT_BIN_NAME}"
-        echo ">>> Prebuilt successfully: ${TARGET_OUTPUT_DIR}/${OUTPUT_BIN_NAME}"
+        echo ">>> Prebuilt successfully: ${TARGET_OUTPUT_DIR}/${OUTPUT_BIN_NAME} (from $(basename "${BUILT_BIN}"))"
     else
         echo "!!! Error: Can not found file .bin after build!"
         exit 1
